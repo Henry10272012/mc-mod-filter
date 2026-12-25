@@ -771,3 +771,148 @@
         { kw: "appleskin", label: "飽食度 HUD" },
         { kw: "jade", label: "準星資訊 HUD" },
         { kw: "wthit", label: "準星資訊 HUD" },
+      { kw: "hwyla", label: "準星資訊 HUD" },
+      { kw: "mousetweaks", label: "滑鼠操作優化" },
+      { kw: "inventoryprofiles", label: "背包整理 UI" },
+      { kw: "modmenu", label: "模組選單" },
+      { kw: "configured", label: "設定介面" },
+      { kw: "catalogue", label: "模組目錄 UI" },
+      { kw: "controlling", label: "按鍵搜尋 UI" },
+      { kw: "ok-zoomer", label: "視野縮放" },
+      { kw: "zoomify", label: "視野縮放" },
+      { kw: "wi-zoom", label: "視野縮放" },
+      { kw: "presencefootsteps", label: "腳步聲效" },
+      { kw: "sound-physics", label: "物理音效" },
+      { kw: "ambientsounds", label: "環境音效" },
+      { kw: "chat_heads", label: "聊天頭像顯示" },
+      { kw: "legendarytooltips", label: "物品提示框美化" },
+      { kw: "litematica", label: "投影建造輔助" },
+      { kw: "minihud", label: "資訊顯示 HUD" },
+      { kw: "tweakeroo", label: "客戶端操作增強" },
+      { kw: "malilib", label: "客戶端前置庫" },
+      { kw: "freecam", label: "自由視角" },
+      { kw: "replaymod", label: "重播錄製" },
+      { kw: "distanthorizons", label: "遠景渲染" },
+      { kw: "bobby", label: "客戶端區塊快取" },
+      { kw: "fpsreducer", label: "背景降幀優化" }
+    ];
+
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+    const pickFileBtn = document.getElementById("pickFileBtn");
+
+    // 修正手機相容性：允許所有檔案叫出完整檔案總管
+    if (fileInput) fileInput.setAttribute("accept", "*/*");
+
+    if (pickFileBtn && fileInput) {
+      pickFileBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        fileInput.click();
+      });
+    }
+
+    if (dropzone && fileInput) {
+      dropzone.addEventListener("click", () => fileInput.click());
+      dropzone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        dropzone.classList.add("dragover");
+      });
+      dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+      dropzone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dropzone.classList.remove("dragover");
+        if (e.dataTransfer.files.length) processZipFile(e.dataTransfer.files[0]);
+      });
+    }
+
+    if (fileInput) {
+      fileInput.addEventListener("change", (e) => {
+        if (e.target.files.length) processZipFile(e.target.files[0]);
+      });
+    }
+
+    function matchClientRule(fileName) {
+      const clean = fileName.toLowerCase().replace(/[^a-z0-9]/g, "");
+      for (const item of CLIENT_RULES) {
+        if (clean.includes(item.kw.replace(/[^a-z0-9]/g, ""))) {
+          return item.label;
+        }
+      }
+      return null;
+    }
+
+    async function processZipFile(file) {
+      if (typeof JSZip === "undefined") {
+        alert("JSZip 元件載入中，請檢查網路連線並重新整理網頁！");
+        return;
+      }
+
+      try {
+        const zip = await JSZip.loadAsync(file);
+        const toRemove = new Array();
+        const toKeep = new Array();
+
+        if (zip.file("modrinth.index.json")) {
+          const text = await zip.file("modrinth.index.json").async("string");
+          const json = JSON.parse(text);
+          const list = json.files || new Array();
+          list.forEach(item => {
+            const name = item.path.split("/").pop();
+            const isUnsupported = item.env && item.env.server === "unsupported";
+            const ruleLabel = matchClientRule(name);
+            if (isUnsupported || ruleLabel) {
+              toRemove.push({ name: name, tag: isUnsupported ? "Modrinth 標記純客戶端" : ruleLabel });
+            } else {
+              toKeep.push(name);
+            }
+          });
+        } else {
+          const jars = Object.keys(zip.files).filter(k => k.endsWith(".jar") && !zip.files[k].dir);
+          if (jars.length === 0) {
+            alert("找不到 .jar 模組檔！如果是 CurseForge 整合包，請直接將你電腦的 mods 資料夾壓縮成 .zip 再上傳。");
+            return;
+          }
+          jars.forEach(path => {
+            const name = path.split("/").pop();
+            const ruleLabel = matchClientRule(name);
+            if (ruleLabel) {
+              toRemove.push({ name: name, tag: ruleLabel });
+            } else {
+              toKeep.push(name);
+            }
+          });
+        }
+
+        const removeListEl = document.getElementById("removeList");
+        const keepListEl = document.getElementById("keepList");
+        const removePill = document.getElementById("removePill");
+        const keepPill = document.getElementById("keepPill");
+        const ramBadge = document.getElementById("ramBadge");
+
+        if (removePill) removePill.textContent = toRemove.length;
+        if (keepPill) keepPill.textContent = toKeep.length;
+
+        const total = toRemove.length + toKeep.length;
+        if (ramBadge) {
+          ramBadge.textContent = total > 150 ? "建議配置：10～12 GB RAM" : total > 60 ? "建議配置：6～8 GB RAM" : "建議配置：4 GB RAM";
+        }
+
+        if (removeListEl) {
+          removeListEl.innerHTML = toRemove.length === 0
+            ? '<li style="color:#8b949e;">未偵測到純客戶端模組</li>'
+            : toRemove.map(m => '<li><span>' + m.name + '</span><span class="badge-danger">' + m.tag + '</span></li>').join("");
+        }
+
+        if (keepListEl) {
+          keepListEl.innerHTML = toKeep.map(name => '<li><span>' + name + '</span></li>').join("");
+        }
+
+        const resultsArea = document.querySelector("section") || document.getElementById("resultSection");
+        if (resultsArea) resultsArea.style.display = "block";
+      } catch (err) {
+        alert("壓縮檔解析失敗，請確認選擇的是有效的 .zip 或 .mrpack 檔案。");
+      }
+    }
+  </script>
+</body>
+</html>
