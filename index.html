@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MC Server Mod Filter — 伺服器端純客戶端模組掃描器</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <style>
+    :root {
+      --bg-canvas: #0d1117;
+      --bg-surface: #161b22;
+      --bg-subtle: #1c2128;
+      --bg-overlay: #21262d;
+      --border-default: #30363d;
+      --border-muted: #21262d;
+      --text-primary: #e6edf3;
+      --text-secondary: #8b949e;
+      --text-muted: #6e7681;
+
+      --green-fg: #3fb950;
+      --green-bg: rgba(46, 160, 67, 0.14);
+      --green-border: rgba(63, 185, 80, 0.4);
+      --green-btn: #238636;
+      --green-btn-hover: #2ea043;
+
+      --red-fg: #f85149;
+      --red-bg: rgba(248, 81, 73, 0.12);
+      --red-border: rgba(248, 81, 73, 0.4);
+
+      --amber-fg: #d29922;
+      --amber-bg: rgba(210, 153, 34, 0.12);
+      --amber-border: rgba(210, 153, 34, 0.4);
+
+      --blue-fg: #58a6ff;
+      --blue-bg: rgba(56, 139, 253, 0.12);
+      --blue-border: rgba(88, 166, 255, 0.4);
+
+      --radius: 6px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    a {
+      color: var(--blue-fg);
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1024px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+      flex: 1;
+    }
+
+    /* Header */
+    header {
+      border-bottom: 1px solid var(--border-default);
+      padding-bottom: 16px;
+      margin-bottom: 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 28px;
+      height: 28px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius);
+      display: grid;
+      place-items: center;
+      color: var(--green-fg);
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .brand h1 {
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .badge-local {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-default);
+      border-radius: 999px;
+      padding: 3px 10px;
+    }
+
+    .badge-local .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background-color: var(--green-fg);
+    }
+
+    .subtitle {
+      color: var(--text-secondary);
+      font-size: 13px;
+      margin-bottom: 20px;
+    }
+
+    /* Dropzone */
+    .dropzone {
+      background-color: var(--bg-surface);
+      border: 2px dashed var(--border-default);
+      border-radius: var(--radius);
+      padding: 40px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .dropzone:hover,
+    .dropzone.dragover {
+      border-color: var(--green-fg);
+      background-color: var(--bg-subtle);
+    }
+
+    .dropzone-icon {
+      width: 40px;
+      height: 40px;
+      margin: 0 auto 12px;
+      color: var(--text-secondary);
+    }
+
+    .dropzone-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 6px;
+    }
+
+    .dropzone-desc {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 16px;
+    }
+
+    .dropzone-desc code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background-color: var(--bg-overlay);
+      border: 1px solid var(--border-default);
+      border-radius: 4px;
+      padding: 1px 5px;
+      color: var(--text-primary);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 6px 14px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border-default);
+      background-color: var(--bg-overlay);
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+      text-decoration: none;
+    }
+
+    .btn:hover {
+      background-color: #292e36;
+      border-color: #484f58;
+      text-decoration: none;
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background-color: var(--green-btn);
+      border-color: rgba(240, 246, 252, 0.1);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background-color: var(--green-btn-hover);
+      border-color: rgba(240, 246, 252, 0.2);
+    }
+
+    .btn-danger-outline {
+      color: var(--red-fg);
+      border-color: var(--red-border);
+      background-color: var(--red-bg);
+    }
+
+    .btn-danger-outline:hover {
+      background-color: rgba(248, 81, 73, 0.2);
+    }
+
+    /* Status / Alert Banner */
+    .alert {
+      display: none;
+      margin-top: 16px;
+      padding: 12px 16px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border-default);
+      background-color: var(--bg-surface);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .alert.show {
+      display: block;
+    }
+
+    .alert-warning {
+      background-color: var(--amber-bg);
+      border-color: var(--amber-border);
+      color: #f0c969;
+    }
+
+    .alert-error {
+      background-color: var(--red-bg);
+      border-color: var(--red-border);
+      color: #ff9492;
+    }
+
+    .alert-info {
+      background-color: var(--blue-bg);
+      border-color: var(--blue-border);
+      color: #a5d6ff;
+    }
+
+    .alert strong {
+      font-weight: 600;
+    }
+
+    /* Results Area */
+    #results {
+      display: none;
+      margin-top: 24px;
+    }
+
+    #results.show {
+      display: block;
+    }
+
+    /* Stats Grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .stat-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+
+    .stat-card.stat-red {
+      border-color: var(--red-border);
+      background-color: rgba(248, 81, 73, 0.06);
+    }
+
+    .stat-card.stat-green {
+      border-color: var(--green-border);
+      background-color: rgba(63, 185, 80, 0.06);
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .stat-value {
+      font-size: 26px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      line-height: 1.2;
+    }
+
+    .stat-red .stat-value {
+      color: var(--red-fg);
+    }
+
+    .stat-green .stat-value {
+      color: var(--green-fg);
+    }
+
+    .stat-meta {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      word-break: break-word;
+    }
+
+    .stat-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+      font-family: var(--font-mono);
+    }
+
+    /* Toolbar */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .toolbar-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .search-input {
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      padding: 6px 10px;
+      width: 240px;
+      outline: none;
+    }
+
+    .search-input:focus {
+      border-color: var(--blue-fg);
+    }
+
+    /* Panels */
+    .panel {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius);
+      margin-bottom: 20px;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 12px 16px;
+      background-color: var(--bg-subtle);
+      border-bottom: 1px solid var(--border-default);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .panel-title {
+      font-size: 14px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .count-pill {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--border-default);
+    }
+
+    .count-pill.red {
+      color: var(--red-fg);
+      background-color: var(--red-bg);
+      border-color: var(--red-border);
+    }
+
+    .count-pill.green {
+      color: var(--green-fg);
+      background-color: var(--green-bg);
+      border-color: var(--green-border);
+    }
+
+    .mod-list {
+      list-style: none;
+      max-height: 380px;
+      overflow-y: auto;
+    }
+
+    .mod-list::-webkit-scrollbar {
+      width: 8px;
+    }
+    .mod-list::-webkit-scrollbar-track {
+      background: var(--bg-surface);
+    }
+    .mod-list::-webkit-scrollbar-thumb {
+      background: var(--border-default);
+      border-radius: 4px;
+    }
+
+    .mod-item {
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .mod-item:last-child {
+      border-bottom: none;
+    }
+
+    .mod-item:hover {
+      background-color: rgba(255, 255, 255, 0.02);
+    }
+
+    .mod-name {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: var(--text-primary);
+      word-break: break-all;
+    }
+
+    .tags {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .tag {
+      font-size: 11px;
+      font-family: var(--font-mono);
+      padding: 2px 7px;
+      border-radius: 4px;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+
+    .tag-red {
+      color: var(--red-fg);
+      background-color: var(--red-bg);
+      border-color: var(--red-border);
+    }
+
+    .tag-amber {
+      color: var(--amber-fg);
+      background-color: var(--amber-bg);
+      border-color: var(--amber-border);
+    }
+
+    .tag-green {
+      color: var(--green-fg);
+      background-color: var(--green-bg);
+      border-color: var(--green-border);
+    }
+
+    .empty-state {
+      padding: 24px 16px;
+      text-align: center;
+      color: var(--text-secondary);
+      font-size: 13px;
+    }
+
+    /* Monetization / RAM Recommendation Card */
+    .hosting-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-top: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .hosting-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .hosting-title {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .hosting-desc {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .ram-badge {
+      background-color: var(--blue-bg);
+      border: 1px solid var(--blue-border);
+      color: var(--blue-fg);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: var(--radius);
+      white-space: nowrap;
+    }
+
+    .hosting-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-top: 4px;
+    }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--border-muted);
+      padding: 16px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Responsive */
+    @media (max-width: 720px) {
+      .stats-grid {
+        grid-template-columns: 1fr;
+      }
+      .search-input {
+        width: 100%;
+      }
+      .toolbar {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .toolbar-left {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .hosting-actions {
+        flex-direction: column;
+      }
+      .hosting-actions .btn {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="brand-icon">&gt;_</div>
+        <h1>MC Server Mod Filter</h1>
+      </div>
+      <div class="badge-local" title="所有檔案僅於您的瀏覽器記憶體中解析，不會上傳至任何伺服器">
+        <span class="dot"></span>
+        100% 本地端運算・不上傳檔案
+      </div>
+    </header>
+
+    <p class="subtitle">
+      快速掃描 Minecraft 整合包或 <code>mods</code> 壓縮檔，在開服前抓出會導致 Crash 的純客戶端模組（光影、渲染優化、小地圖、UI 介面等）。
+    </p>
+
+    <!-- Upload Area -->
+    <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="上傳整合包或 mods 壓縮檔">
+      <svg class="dropzone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+        <polyline points="17 8 12 3 7 8" />
+        <line x1="12" y1="3" x2="12" y2="15" />
+      </svg>
+      <div class="dropzone-title">拖曳檔案到此處，或點擊選擇檔案</div>
+      <div class="dropzone-desc">
+        支援 Modrinth <code>.mrpack</code>、CurseForge <code>.zip</code>，或直接將本地 <code>mods</code> 資料夾壓縮成 <code>.zip</code>
+      </div>
+      <button type="button" class="btn btn-primary" id="pickFileBtn">選擇檔案</button>
+      <input type="file" id="fileInput" accept=".mrpack,.zip" hidden />
+    </div>
+
+    <div id="statusAlert" class="alert" role="status"></div>
+
+    <!-- Results -->
+    <section id="results" aria-live="polite">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">整合包 / 來源資訊</div>
+          <div class="stat-meta" id="statPackName">—</div>
+          <div class="stat-sub" id="statMcVersion">MC 版本：未知</div>
+        </div>
+        <div class="stat-card stat-red">
+          <div class="stat-label">建議移除（純客戶端）</div>
+          <div class="stat-value" id="statRemoveCount">0</div>
+          <div class="stat-sub">開服前請刪除以避免崩潰</div>
+        </div>
+        <div class="stat-card stat-green">
+          <div class="stat-label">可安全保留（伺服器端）</div>
+          <div class="stat-value" id="statKeepCount">0</div>
+          <div class="stat-sub" id="statTotalSub">共掃描 0 個模組</div>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <input type="text" id="searchInput" class="search-input" placeholder="搜尋模組檔名或原因…" />
+          <button type="button" class="btn" id="resetBtn">重新上傳</button>
+        </div>
+        <button type="button" class="btn btn-danger-outline" id="copyExcludeBtn">
+          一鍵複製排除清單
+        </button>
+      </div>
+
+      <!-- Remove List -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">
+            ⚠️ 開服前請刪除的純客戶端模組清單
+            <span class="count-pill red" id="removePill">0</span>
+          </div>
+        </div>
+        <ul class="mod-list" id="removeList"></ul>
+      </div>
+
+      <!-- Keep List -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">
+            ✅ 檢測通過的伺服器端模組清單
+            <span class="count-pill green" id="keepPill">0</span>
+          </div>
+        </div>
+        <ul class="mod-list" id="keepList"></ul>
+      </div>
+
+      <!-- Monetization & RAM Card -->
+      <div class="hosting-card">
+        <div class="hosting-header">
+          <div>
+            <div class="hosting-title">伺服器硬體配置建議</div>
+            <div class="hosting-desc" id="ramAdviceDesc">
+              根據檢測到的伺服器端模組數量，為你估算合適的記憶體配置。
+            </div>
+          </div>
+          <div class="ram-badge" id="ramBadge">建議配置：4 GB RAM</div>
+        </div>
+        <div class="hosting-actions">
+          <a href="#affiliate-link" class="btn btn-primary" target="_blank" rel="noopener noreferrer">
+            前往一鍵開服主機（享首月優惠）
+          </a>
+          <a href="#donate-link" class="btn" target="_blank" rel="noopener noreferrer">
+            ☕ 幫你省下找 Bug 時間？請我喝杯飲料
+          </a>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <footer>
+    MC Server Mod Filter・純前端靜態工具，關鍵字比對僅供開服前快速排查，部分模組仍可能依賴前置函式庫。
+  </footer>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // 內建 75+ 常見純客戶端模組關鍵字清單
+      const CLIENT_KEYWORDS = [
+        // 光影、渲染優化與畫質增強
+        { kw: "sodium", label: "渲染優化" },
+        { kw: "embeddium", label: "渲染優化" },
+        { kw: "rubidium", label: "渲染優化" },
+        { kw: "xenon", label: "渲染優化" },
+        { kw: "iris", label: "光影支援" },
+        { kw: "oculus", label: "光影支援" },
+        { kw: "optifine", label: "光影/渲染優化" },
+        { kw: "optifabric", label: "光影/渲染優化" },
+        { kw: "distanthorizons", label: "LOD 遠景渲染" },
+        { kw: "distant-horizons", label: "LOD 遠景渲染" },
+        { kw: "bobby", label: "客戶端區塊快取" },
+        { kw: "entityculling", label: "實體剔除優化" },
+        { kw: "entity-culling", label: "實體剔除優化" },
+        { kw: "entity_texture_features", label: "實體材質" },
+        { kw: "entity_model_features", label: "實體模型" },
+        { kw: "indium", label: "渲染相容層" },
+        { kw: "reeses-sodium-options", label: "Sodium 介面" },
+        { kw: "reeses_sodium_options", label: "Sodium 介面" },
+        { kw: "sodium-extra", label: "Sodium 擴充" },
+        { kw: "sodiumextra", label: "Sodium 擴充" },
+        { kw: "immediatelyfast", label: "渲染優化" },
+        { kw: "moreculling", label: "剔除優化" },
+        { kw: "exordium", label: "UI 渲染優化" },
+        { kw: "dynamic-fps", label: "背景降幀" },
+        { kw: "dynamicfps", label: "背景降幀" },
+        { kw: "fpsreducer", label: "背景降幀" },
+        { kw: "fps-reducer", label: "背景降幀" },
+        { kw: "smoothboot", label: "啟動優化(客戶端)" },
+        { kw: "borderlesswindow", label: "無邊框視窗" },
+        { kw: "borderless-window", label: "無邊框視窗" },
+        { kw: "continuity", label: "連接材質" },
+        { kw: "lambdynamiclights", label: "動態光源" },
+        { kw: "dynamiclights", label: "動態光源" },
+        { kw: "enhancedvisuals", label: "視覺特效" },
+        { kw: "firstperson", label: "第一人稱模型" },
+        { kw: "3dskinlayers", label: "3D 外觀層" },
+        { kw: "skinlayers3d", label: "3D 外觀層" },
+        { kw: "eatinganimation", label: "進食動畫" },
+        { kw: "notenoughanimations", label: "玩家動畫" },
+        { kw: "waveycapes", label: "披風物理" },
+        { kw: "physics-mod", label: "物理特效" },
+        { kw: "particle-rain", label: "粒子特效" },
+        { kw: "visuality", label: "粒子特效" },
+        { kw: "subtle-effects", label: "視覺特效" },
+        { kw: "fallingleaves", label: "落葉特效" },
+        { kw: "betterfoliage", label: "植被美化" },
+        { kw: "blur", label: "UI 模糊特效" },
+
+        // 地圖與導航
+        { kw: "xaerominimap", label: "小地圖" },
+        { kw: "xaeros_minimap", label: "小地圖" },
+        { kw: "xaeroworldmap", label: "世界地圖" },
+        { kw: "xaeros_world_map", label: "世界地圖" },
+        { kw: "journeymap", label: "小地圖" },
+        { kw: "voxelmap", label: "小地圖" },
+        { kw: "rei-plugin-compatibilities", label: "UI 介面" },
+
+        // HUD / UI / 選單 / 操作輔助
+        { kw: "appleskin", label: "飽食度 HUD" },
+        { kw: "jade", label: "準星資訊 HUD" },
+        { kw: "wthit", label: "準星資訊 HUD" },
