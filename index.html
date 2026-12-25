@@ -9,7 +9,7 @@
     :root {
       --bg: #0d1117; --surface: #161b22; --border: #30363d;
       --text: #e6edf3; --muted: #8b949e; --accent: #238636;
-      --accent-hover: #2ea043; --danger: #f85149; --blue: #58a6ff;
+      --danger: #f85149; --blue: #58a6ff;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -19,7 +19,7 @@
     }
     .container { max-width: 720px; margin: 0 auto; }
     header { border-bottom: 1px solid var(--border); padding-bottom: 16px; margin-bottom: 20px; }
-    h1 { font-size: 1.4rem; display: flex; align-items: center; gap: 8px; }
+    h1 { font-size: 1.4rem; }
     .badge {
       display: inline-block; background: rgba(46,160,67,0.15); border: 1px solid rgba(46,160,67,0.4);
       color: #3fb950; font-size: 0.75rem; padding: 2px 10px; border-radius: 99px; margin-top: 8px;
@@ -27,21 +27,21 @@
     .subtitle { color: var(--muted); font-size: 0.9rem; margin-top: 10px; }
     .dropzone {
       background: var(--surface); border: 2px dashed var(--border); border-radius: 8px;
-      padding: 36px 20px; text-align: center; cursor: pointer; margin-top: 16px;
+      padding: 36px 20px; text-align: center; margin-top: 16px; position: relative;
     }
-    .dropzone:active, .dropzone.dragover { border-color: var(--accent-hover); background: #19202a; }
     .btn {
       display: inline-block; background: var(--accent); color: #fff; font-weight: 600;
-      font-size: 0.9rem; padding: 10px 18px; border-radius: 6px; border: none;
+      font-size: 0.95rem; padding: 12px 22px; border-radius: 6px; border: none;
       cursor: pointer; text-decoration: none; margin-top: 14px;
     }
     .btn-sec { background: #21262d; border: 1px solid var(--border); color: var(--text); }
+    .file-hidden { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
     #results { display: none; margin-top: 24px; }
     .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 14px; margin-bottom: 16px; }
-    .panel-title { font-size: 0.95rem; font-weight: 600; margin-bottom: 10px; display: flex; justify-content: space-between; }
+    .panel-title { font-size: 0.95rem; font-weight: 600; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
     .mod-list { list-style: none; max-height: 260px; overflow-y: auto; font-family: monospace; font-size: 0.82rem; }
     .mod-list li {
-      padding: 6px 8px; border-bottom: 1px solid #21262d;
+      padding: 7px 8px; border-bottom: 1px solid #21262d;
       display: flex; justify-content: space-between; align-items: center; gap: 8px; word-break: break-all;
     }
     .tag {
@@ -61,10 +61,10 @@
     </header>
 
     <div class="dropzone" id="dropzone">
-      <div style="font-weight:600; font-size:1.05rem;">拖曳檔案到此處，或點擊選擇檔案</div>
+      <div style="font-weight:600; font-size:1.05rem;">點擊下方按鈕選擇模組包檔案</div>
       <div style="color:var(--muted); font-size:0.85rem; margin-top:6px;">支援 Modrinth (.mrpack)、CurseForge (.zip) 或 mods 壓縮檔</div>
-      <button type="button" class="btn" id="pickBtn">選擇檔案</button>
-      <input type="file" id="fileInput" style="display:none;" />
+      <label for="fileInput" class="btn">選擇檔案</label>
+      <input type="file" id="fileInput" class="file-hidden" />
     </div>
 
     <div id="msg" style="color:#d29922; font-size:0.88rem; margin-top:12px;"></div>
@@ -72,23 +72,23 @@
     <div id="results">
       <div class="panel">
         <div class="panel-title">
-          <span>⚠️ 開服前請刪除的純客戶端模組 (<span id="remCount" style="color:var(--danger);">0</span>)</span>
-          <button type="button" class="btn btn-sec" style="margin:0; padding:4px 10px; font-size:0.78rem;" id="copyBtn">複製清單</button>
+          <span>⚠️ 開服前請刪除 (<span id="remCount" style="color:var(--danger);">0</span>)</span>
+          <button type="button" class="btn btn-sec" style="margin:0; padding:5px 10px; font-size:0.78rem;" id="copyBtn">複製清單</button>
         </div>
         <ul class="mod-list" id="remList"></ul>
       </div>
 
       <div class="panel">
-        <div class="panel-title"><span>✅ 檢測通過的伺服器端模組 (<span id="keepCount" style="color:#3fb950;">0</span>)</span></div>
+        <div class="panel-title"><span>✅ 檢測通過 (<span id="keepCount" style="color:#3fb950;">0</span>)</span></div>
         <ul class="mod-list" id="keepList"></ul>
       </div>
 
       <div class="hosting-card">
-        <div style="font-weight:700; color:var(--blue); margin-bottom:6px;">🚀 伺服器硬體配置建議：<span id="ramText">4 GB RAM</span></div>
+        <div style="font-weight:700; color:var(--blue); margin-bottom:6px;">🚀 伺服器配置建議：<span id="ramText">4 GB RAM</span></div>
         <p style="font-size:0.85rem; color:var(--muted);">懶得自己電腦開服或記憶體不足？可將清理後的模組包上傳至支援亞洲低延遲節點的一鍵開服主機：</p>
         <div style="display:flex; flex-wrap:wrap; gap:10px;">
           <a href="#affiliate-link" target="_blank" class="btn">前往一鍵開服主機（享首月優惠）</a>
-          <a href="#donate-link" target="_blank" class="btn btn-sec">☕ 幫你省下找 Bug 時間？請我喝杯飲料</a>
+          <a href="#donate-link" target="_blank" class="btn btn-sec">☕ 請我喝杯飲料支持開發</a>
         </div>
       </div>
     </div>
@@ -118,22 +118,14 @@
     ];
 
     const fileInput = document.getElementById("fileInput");
-    const dropzone = document.getElementById("dropzone");
-    const pickBtn = document.getElementById("pickBtn");
     const msg = document.getElementById("msg");
-    let removedNames = new Array();
+    let removedNames = [];
 
-    pickBtn.onclick = function(e) { e.stopPropagation(); fileInput.click(); };
-    dropzone.onclick = function() { fileInput.click(); };
-    dropzone.ondragover = function(e) { e.preventDefault(); dropzone.classList.add("dragover"); };
-    dropzone.ondragleave = function() { dropzone.classList.remove("dragover"); };
-    dropzone.ondrop = function(e) {
-      e.preventDefault(); dropzone.classList.remove("dragover");
-      if (e.dataTransfer.files.length > 0) scanFile(e.dataTransfer.files[0]);
-    };
-    fileInput.onchange = function(e) {
-      if (e.target.files.length > 0) scanFile(e.target.files[0]);
-    };
+    fileInput.addEventListener("change", function(e) {
+      if (e.target.files && e.target.files.length > 0) {
+        scanFile(e.target.files[0]);
+      }
+    });
 
     function checkMod(name) {
       const clean = name.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -143,31 +135,49 @@
       return null;
     }
 
+    function addListItem(ul, text, tagText) {
+      const li = document.createElement("li");
+      const span = document.createElement("span");
+      span.textContent = text;
+      li.appendChild(span);
+      if (tagText) {
+        const tag = document.createElement("span");
+        tag.className = "tag";
+        tag.textContent = tagText;
+        li.appendChild(tag);
+      }
+      ul.appendChild(li);
+    }
+
     async function scanFile(file) {
       msg.textContent = "正在解析壓縮檔...";
       document.getElementById("results").style.display = "none";
+
       if (typeof JSZip === "undefined") {
-        msg.textContent = "JSZip 載入失敗，請確認網路連線後重新整理。";
+        msg.textContent = "JSZip 函式庫載入失敗，請確認網路連線後重新整理網頁。";
         return;
       }
+
       try {
         const zip = await JSZip.loadAsync(file);
-        const rem = new Array();
-        const keep = new Array();
+        const rem = [];
+        const keep = [];
 
         if (zip.file("modrinth.index.json")) {
           const raw = await zip.file("modrinth.index.json").async("string");
           const data = JSON.parse(raw);
-          const files = data.files || new Array();
+          const files = data.files || [];
           files.forEach(function(f) {
             const name = f.path.split("/").pop();
             const unsup = f.env && f.env.server === "unsupported";
             const tag = checkMod(name);
-            if (unsup || tag) rem.push({ n: name, t: unsup ? "Modrinth 標記純客戶端" : tag });
+            if (unsup || tag) rem.push({ n: name, t: unsup ? "Modrinth 官方標記" : tag });
             else keep.push(name);
           });
         } else {
-          const jars = Object.keys(zip.files).filter(function(p) { return p.endsWith(".jar") && !zip.files[p].dir; });
+          const jars = Object.keys(zip.files).filter(function(p) {
+            return p.endsWith(".jar") && !zip.files[p].dir;
+          });
           if (jars.length === 0) {
             msg.textContent = "找不到 .jar 模組！若是 CurseForge 整合包，請直接把電腦的 mods 資料夾壓縮成 .zip 再上傳。";
             return;
@@ -186,19 +196,30 @@
         const total = rem.length + keep.length;
         document.getElementById("ramText").textContent = total > 150 ? "10～12 GB RAM" : total > 60 ? "6～8 GB RAM" : "4 GB RAM";
 
-        document.getElementById("remList").innerHTML = rem.length === 0
-          ? '<li style="color:var(--muted);">未偵測到純客戶端模組</li>'
-          : rem.map(function(x) { return '<li><span>' + x.n + '</span><span class="tag">' + x.t + '</span></li>'; }).join("");
+        const remList = document.getElementById("remList");
+        const keepList = document.getElementById("keepList");
+        remList.innerHTML = "";
+        keepList.innerHTML = "";
 
-document.getElementById("keepList").innerHTML = keep.map(function(n) { return '' + n + ''; }).join("");
-document.getElementById("results").style.display = "block";
-msg.textContent = "";
-} catch (err) {
-msg.textContent = "讀取失敗，請確認選擇的是有效的 .zip 或 .mrpack 壓縮檔。";
-}
-}
-document.getElementById("copyBtn").onclick = function() {
-if (removedNames.length === 0) return alert("沒有需要排除的模組");
-navigator.clipboard.writeText(removedNames.join("\n"));
-alert("已複製排除清單！");
-};
+        if (rem.length === 0) {
+          addListItem(remList, "未偵測到純客戶端模組", null);
+        } else {
+          rem.forEach(function(x) { addListItem(remList, x.n, x.t); });
+        }
+        keep.forEach(function(n) { addListItem(keepList, n, null); });
+
+        document.getElementById("results").style.display = "block";
+        msg.textContent = "";
+      } catch (err) {
+        msg.textContent = "讀取失敗，請確認選擇的是有效的 .zip 或 .mrpack 壓縮檔。";
+      }
+    }
+
+    document.getElementById("copyBtn").addEventListener("click", function() {
+      if (removedNames.length === 0) return alert("沒有需要排除的模組");
+      navigator.clipboard.writeText(removedNames.join("\n"));
+      alert("已複製排除清單！");
+    });
+  </script>
+</body>
+</html>
