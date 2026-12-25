@@ -1,918 +1,204 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-TW">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MC Server Mod Filter — 伺服器端純客戶端模組掃描器</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <title>MC Server Mod Filter — 開服純客戶端模組排錯工具</title>
+  <script src="https://cloudflare.com"></script>
   <style>
     :root {
-      --bg-canvas: #0d1117;
-      --bg-surface: #161b22;
-      --bg-subtle: #1c2128;
-      --bg-overlay: #21262d;
-      --border-default: #30363d;
-      --border-muted: #21262d;
-      --text-primary: #e6edf3;
-      --text-secondary: #8b949e;
-      --text-muted: #6e7681;
-
-      --green-fg: #3fb950;
-      --green-bg: rgba(46, 160, 67, 0.14);
-      --green-border: rgba(63, 185, 80, 0.4);
-      --green-btn: #238636;
-      --green-btn-hover: #2ea043;
-
-      --red-fg: #f85149;
-      --red-bg: rgba(248, 81, 73, 0.12);
-      --red-border: rgba(248, 81, 73, 0.4);
-
-      --amber-fg: #d29922;
-      --amber-bg: rgba(210, 153, 34, 0.12);
-      --amber-border: rgba(210, 153, 34, 0.4);
-
-      --blue-fg: #58a6ff;
-      --blue-bg: rgba(56, 139, 253, 0.12);
-      --blue-border: rgba(88, 166, 255, 0.4);
-
-      --radius: 6px;
-      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", Helvetica, Arial, sans-serif;
-      --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+      --bg: #0d1117; --surface: #161b22; --border: #30363d;
+      --text: #e6edf3; --muted: #8b949e; --accent: #238636;
+      --accent-hover: #2ea043; --danger: #f85149; --blue: #58a6ff;
     }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background-color: var(--bg-canvas);
-      color: var(--text-primary);
-      font-family: var(--font-sans);
-      font-size: 14px;
-      line-height: 1.5;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.6; padding: 20px 16px 60px;
     }
-
-    a {
-      color: var(--blue-fg);
-      text-decoration: none;
+    .container { max-width: 720px; margin: 0 auto; }
+    header { border-bottom: 1px solid var(--border); padding-bottom: 16px; margin-bottom: 20px; }
+    h1 { font-size: 1.4rem; display: flex; align-items: center; gap: 8px; }
+    .badge {
+      display: inline-block; background: rgba(46,160,67,0.15); border: 1px solid rgba(46,160,67,0.4);
+      color: #3fb950; font-size: 0.75rem; padding: 2px 10px; border-radius: 99px; margin-top: 8px;
     }
-    a:hover {
-      text-decoration: underline;
-    }
-
-    .container {
-      width: 100%;
-      max-width: 1024px;
-      margin: 0 auto;
-      padding: 24px 16px 48px;
-      flex: 1;
-    }
-
-    /* Header */
-    header {
-      border-bottom: 1px solid var(--border-default);
-      padding-bottom: 16px;
-      margin-bottom: 24px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .brand-icon {
-      width: 28px;
-      height: 28px;
-      background-color: var(--bg-surface);
-      border: 1px solid var(--border-default);
-      border-radius: var(--radius);
-      display: grid;
-      place-items: center;
-      color: var(--green-fg);
-      font-family: var(--font-mono);
-      font-weight: 700;
-      font-size: 13px;
-    }
-
-    .brand h1 {
-      font-size: 18px;
-      font-weight: 600;
-      letter-spacing: -0.01em;
-    }
-
-    .badge-local {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 12px;
-      color: var(--text-secondary);
-      background-color: var(--bg-surface);
-      border: 1px solid var(--border-default);
-      border-radius: 999px;
-      padding: 3px 10px;
-    }
-
-    .badge-local .dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background-color: var(--green-fg);
-    }
-
-    .subtitle {
-      color: var(--text-secondary);
-      font-size: 13px;
-      margin-bottom: 20px;
-    }
-
-    /* Dropzone */
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin-top: 10px; }
     .dropzone {
-      background-color: var(--bg-surface);
-      border: 2px dashed var(--border-default);
-      border-radius: var(--radius);
-      padding: 40px 20px;
-      text-align: center;
-      cursor: pointer;
-      transition: border-color 0.15s ease, background-color 0.15s ease;
+      background: var(--surface); border: 2px dashed var(--border); border-radius: 8px;
+      padding: 36px 20px; text-align: center; cursor: pointer; margin-top: 16px;
     }
-
-    .dropzone:hover,
-    .dropzone.dragover {
-      border-color: var(--green-fg);
-      background-color: var(--bg-subtle);
-    }
-
-    .dropzone-icon {
-      width: 40px;
-      height: 40px;
-      margin: 0 auto 12px;
-      color: var(--text-secondary);
-    }
-
-    .dropzone-title {
-      font-size: 15px;
-      font-weight: 600;
-      color: var(--text-primary);
-      margin-bottom: 6px;
-    }
-
-    .dropzone-desc {
-      font-size: 13px;
-      color: var(--text-secondary);
-      margin-bottom: 16px;
-    }
-
-    .dropzone-desc code {
-      font-family: var(--font-mono);
-      font-size: 12px;
-      background-color: var(--bg-overlay);
-      border: 1px solid var(--border-default);
-      border-radius: 4px;
-      padding: 1px 5px;
-      color: var(--text-primary);
-    }
-
+    .dropzone:active, .dropzone.dragover { border-color: var(--accent-hover); background: #19202a; }
     .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      font-family: var(--font-sans);
-      font-size: 13px;
-      font-weight: 500;
-      padding: 6px 14px;
-      border-radius: var(--radius);
-      border: 1px solid var(--border-default);
-      background-color: var(--bg-overlay);
-      color: var(--text-primary);
-      cursor: pointer;
-      transition: background-color 0.15s ease, border-color 0.15s ease;
-      text-decoration: none;
+      display: inline-block; background: var(--accent); color: #fff; font-weight: 600;
+      font-size: 0.9rem; padding: 10px 18px; border-radius: 6px; border: none;
+      cursor: pointer; text-decoration: none; margin-top: 14px;
     }
-
-    .btn:hover {
-      background-color: #292e36;
-      border-color: #484f58;
-      text-decoration: none;
+    .btn-sec { background: #21262d; border: 1px solid var(--border); color: var(--text); }
+    #results { display: none; margin-top: 24px; }
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 14px; margin-bottom: 16px; }
+    .panel-title { font-size: 0.95rem; font-weight: 600; margin-bottom: 10px; display: flex; justify-content: space-between; }
+    .mod-list { list-style: none; max-height: 260px; overflow-y: auto; font-family: monospace; font-size: 0.82rem; }
+    .mod-list li {
+      padding: 6px 8px; border-bottom: 1px solid #21262d;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; word-break: break-all;
     }
-
-    .btn:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-
-    .btn-primary {
-      background-color: var(--green-btn);
-      border-color: rgba(240, 246, 252, 0.1);
-      color: #ffffff;
-    }
-
-    .btn-primary:hover {
-      background-color: var(--green-btn-hover);
-      border-color: rgba(240, 246, 252, 0.2);
-    }
-
-    .btn-danger-outline {
-      color: var(--red-fg);
-      border-color: var(--red-border);
-      background-color: var(--red-bg);
-    }
-
-    .btn-danger-outline:hover {
-      background-color: rgba(248, 81, 73, 0.2);
-    }
-
-    /* Status / Alert Banner */
-    .alert {
-      display: none;
-      margin-top: 16px;
-      padding: 12px 16px;
-      border-radius: var(--radius);
-      border: 1px solid var(--border-default);
-      background-color: var(--bg-surface);
-      font-size: 13px;
-      line-height: 1.6;
-    }
-
-    .alert.show {
-      display: block;
-    }
-
-    .alert-warning {
-      background-color: var(--amber-bg);
-      border-color: var(--amber-border);
-      color: #f0c969;
-    }
-
-    .alert-error {
-      background-color: var(--red-bg);
-      border-color: var(--red-border);
-      color: #ff9492;
-    }
-
-    .alert-info {
-      background-color: var(--blue-bg);
-      border-color: var(--blue-border);
-      color: #a5d6ff;
-    }
-
-    .alert strong {
-      font-weight: 600;
-    }
-
-    /* Results Area */
-    #results {
-      display: none;
-      margin-top: 24px;
-    }
-
-    #results.show {
-      display: block;
-    }
-
-    /* Stats Grid */
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 12px;
-      margin-bottom: 20px;
-    }
-
-    .stat-card {
-      background-color: var(--bg-surface);
-      border: 1px solid var(--border-default);
-      border-radius: var(--radius);
-      padding: 16px;
-    }
-
-    .stat-card.stat-red {
-      border-color: var(--red-border);
-      background-color: rgba(248, 81, 73, 0.06);
-    }
-
-    .stat-card.stat-green {
-      border-color: var(--green-border);
-      background-color: rgba(63, 185, 80, 0.06);
-    }
-
-    .stat-label {
-      font-size: 12px;
-      color: var(--text-secondary);
-      margin-bottom: 6px;
-    }
-
-    .stat-value {
-      font-size: 26px;
-      font-weight: 600;
-      font-family: var(--font-mono);
-      line-height: 1.2;
-    }
-
-    .stat-red .stat-value {
-      color: var(--red-fg);
-    }
-
-    .stat-green .stat-value {
-      color: var(--green-fg);
-    }
-
-    .stat-meta {
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text-primary);
-      word-break: break-word;
-    }
-
-    .stat-sub {
-      font-size: 12px;
-      color: var(--text-secondary);
-      margin-top: 4px;
-      font-family: var(--font-mono);
-    }
-
-    /* Toolbar */
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 16px;
-    }
-
-    .toolbar-left {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .search-input {
-      background-color: var(--bg-canvas);
-      border: 1px solid var(--border-default);
-      border-radius: var(--radius);
-      color: var(--text-primary);
-      font-family: var(--font-sans);
-      font-size: 13px;
-      padding: 6px 10px;
-      width: 240px;
-      outline: none;
-    }
-
-    .search-input:focus {
-      border-color: var(--blue-fg);
-    }
-
-    /* Panels */
-    .panel {
-      background-color: var(--bg-surface);
-      border: 1px solid var(--border-default);
-      border-radius: var(--radius);
-      margin-bottom: 20px;
-      overflow: hidden;
-    }
-
-    .panel-header {
-      padding: 12px 16px;
-      background-color: var(--bg-subtle);
-      border-bottom: 1px solid var(--border-default);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-
-    .panel-title {
-      font-size: 14px;
-      font-weight: 600;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .count-pill {
-      font-family: var(--font-mono);
-      font-size: 11px;
-      font-weight: 600;
-      padding: 1px 7px;
-      border-radius: 999px;
-      border: 1px solid var(--border-default);
-    }
-
-    .count-pill.red {
-      color: var(--red-fg);
-      background-color: var(--red-bg);
-      border-color: var(--red-border);
-    }
-
-    .count-pill.green {
-      color: var(--green-fg);
-      background-color: var(--green-bg);
-      border-color: var(--green-border);
-    }
-
-    .mod-list {
-      list-style: none;
-      max-height: 380px;
-      overflow-y: auto;
-    }
-
-    .mod-list::-webkit-scrollbar {
-      width: 8px;
-    }
-    .mod-list::-webkit-scrollbar-track {
-      background: var(--bg-surface);
-    }
-    .mod-list::-webkit-scrollbar-thumb {
-      background: var(--border-default);
-      border-radius: 4px;
-    }
-
-    .mod-item {
-      padding: 10px 16px;
-      border-bottom: 1px solid var(--border-muted);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-
-    .mod-item:last-child {
-      border-bottom: none;
-    }
-
-    .mod-item:hover {
-      background-color: rgba(255, 255, 255, 0.02);
-    }
-
-    .mod-name {
-      font-family: var(--font-mono);
-      font-size: 12.5px;
-      color: var(--text-primary);
-      word-break: break-all;
-    }
-
-    .tags {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-
     .tag {
-      font-size: 11px;
-      font-family: var(--font-mono);
-      padding: 2px 7px;
-      border-radius: 4px;
-      border: 1px solid transparent;
-      white-space: nowrap;
+      background: rgba(248,81,73,0.15); color: var(--danger); border: 1px solid rgba(248,81,73,0.4);
+      font-size: 0.7rem; padding: 1px 6px; border-radius: 4px; white-space: nowrap;
     }
-
-    .tag-red {
-      color: var(--red-fg);
-      background-color: var(--red-bg);
-      border-color: var(--red-border);
-    }
-
-    .tag-amber {
-      color: var(--amber-fg);
-      background-color: var(--amber-bg);
-      border-color: var(--amber-border);
-    }
-
-    .tag-green {
-      color: var(--green-fg);
-      background-color: var(--green-bg);
-      border-color: var(--green-border);
-    }
-
-    .empty-state {
-      padding: 24px 16px;
-      text-align: center;
-      color: var(--text-secondary);
-      font-size: 13px;
-    }
-
-    /* Monetization / RAM Recommendation Card */
-    .hosting-card {
-      background-color: var(--bg-surface);
-      border: 1px solid var(--border-default);
-      border-radius: var(--radius);
-      padding: 20px;
-      margin-top: 24px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-
-    .hosting-header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .hosting-title {
-      font-size: 15px;
-      font-weight: 600;
-      margin-bottom: 4px;
-    }
-
-    .hosting-desc {
-      font-size: 13px;
-      color: var(--text-secondary);
-    }
-
-    .ram-badge {
-      background-color: var(--blue-bg);
-      border: 1px solid var(--blue-border);
-      color: var(--blue-fg);
-      font-family: var(--font-mono);
-      font-size: 13px;
-      font-weight: 600;
-      padding: 6px 12px;
-      border-radius: var(--radius);
-      white-space: nowrap;
-    }
-
-    .hosting-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      padding-top: 4px;
-    }
-
-    /* Footer */
-    footer {
-      border-top: 1px solid var(--border-muted);
-      padding: 16px;
-      text-align: center;
-      font-size: 12px;
-      color: var(--text-muted);
-    }
-
-    /* Responsive */
-    @media (max-width: 720px) {
-      .stats-grid {
-        grid-template-columns: 1fr;
-      }
-      .search-input {
-        width: 100%;
-      }
-      .toolbar {
-        flex-direction: column;
-        align-items: stretch;
-      }
-      .toolbar-left {
-        flex-direction: column;
-        align-items: stretch;
-      }
-      .hosting-actions {
-        flex-direction: column;
-      }
-      .hosting-actions .btn {
-        width: 100%;
-      }
-    }
+    .hosting-card { background: #121820; border: 1px solid #263849; border-radius: 6px; padding: 16px; margin-top: 20px; }
+    footer { margin-top: 36px; text-align: center; color: var(--muted); font-size: 0.78rem; }
   </style>
 </head>
 <body>
   <div class="container">
     <header>
-      <div class="brand">
-        <div class="brand-icon">&gt;_</div>
-        <h1>MC Server Mod Filter</h1>
-      </div>
-      <div class="badge-local" title="所有檔案僅於您的瀏覽器記憶體中解析，不會上傳至任何伺服器">
-        <span class="dot"></span>
-        100% 本地端運算・不上傳檔案
-      </div>
+      <h1><span style="color:#3fb950;">&gt;_</span> MC Server Mod Filter</h1>
+      <span class="badge">● 100% 本地端運算 · 不上傳檔案</span>
+      <p class="subtitle">快速掃描 Minecraft 整合包或 mods 壓縮檔，在開服前抓出會導致 Crash 的純客戶端模組。</p>
     </header>
 
-    <p class="subtitle">
-      快速掃描 Minecraft 整合包或 <code>mods</code> 壓縮檔，在開服前抓出會導致 Crash 的純客戶端模組（光影、渲染優化、小地圖、UI 介面等）。
-    </p>
-
-    <!-- Upload Area -->
-    <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="上傳整合包或 mods 壓縮檔">
-      <svg class="dropzone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-        <polyline points="17 8 12 3 7 8" />
-        <line x1="12" y1="3" x2="12" y2="15" />
-      </svg>
-      <div class="dropzone-title">拖曳檔案到此處，或點擊選擇檔案</div>
-      <div class="dropzone-desc">
-        支援 Modrinth <code>.mrpack</code>、CurseForge <code>.zip</code>，或直接將本地 <code>mods</code> 資料夾壓縮成 <code>.zip</code>
-      </div>
-      <button type="button" class="btn btn-primary" id="pickFileBtn">選擇檔案</button>
-      <input type="file" id="fileInput" accept=".mrpack,.zip" hidden />
+    <div class="dropzone" id="dropzone">
+      <div style="font-weight:600; font-size:1.05rem;">拖曳檔案到此處，或點擊選擇檔案</div>
+      <div style="color:var(--muted); font-size:0.85rem; margin-top:6px;">支援 Modrinth (.mrpack)、CurseForge (.zip) 或 mods 壓縮檔</div>
+      <button type="button" class="btn" id="pickBtn">選擇檔案</button>
+      <input type="file" id="fileInput" style="display:none;" />
     </div>
 
-    <div id="statusAlert" class="alert" role="status"></div>
+    <div id="msg" style="color:#d29922; font-size:0.88rem; margin-top:12px;"></div>
 
-    <!-- Results -->
-    <section id="results" aria-live="polite">
-      <div class="stats-grid">
-        <div class="stat-card">
-          <div class="stat-label">整合包 / 來源資訊</div>
-          <div class="stat-meta" id="statPackName">—</div>
-          <div class="stat-sub" id="statMcVersion">MC 版本：未知</div>
-        </div>
-        <div class="stat-card stat-red">
-          <div class="stat-label">建議移除（純客戶端）</div>
-          <div class="stat-value" id="statRemoveCount">0</div>
-          <div class="stat-sub">開服前請刪除以避免崩潰</div>
-        </div>
-        <div class="stat-card stat-green">
-          <div class="stat-label">可安全保留（伺服器端）</div>
-          <div class="stat-value" id="statKeepCount">0</div>
-          <div class="stat-sub" id="statTotalSub">共掃描 0 個模組</div>
-        </div>
-      </div>
-
-      <div class="toolbar">
-        <div class="toolbar-left">
-          <input type="text" id="searchInput" class="search-input" placeholder="搜尋模組檔名或原因…" />
-          <button type="button" class="btn" id="resetBtn">重新上傳</button>
-        </div>
-        <button type="button" class="btn btn-danger-outline" id="copyExcludeBtn">
-          一鍵複製排除清單
-        </button>
-      </div>
-
-      <!-- Remove List -->
+    <div id="results">
       <div class="panel">
-        <div class="panel-header">
-          <div class="panel-title">
-            ⚠️ 開服前請刪除的純客戶端模組清單
-            <span class="count-pill red" id="removePill">0</span>
-          </div>
+        <div class="panel-title">
+          <span>⚠️ 開服前請刪除的純客戶端模組 (<span id="remCount" style="color:var(--danger);">0</span>)</span>
+          <button type="button" class="btn btn-sec" style="margin:0; padding:4px 10px; font-size:0.78rem;" id="copyBtn">複製清單</button>
         </div>
-        <ul class="mod-list" id="removeList"></ul>
+        <ul class="mod-list" id="remList"></ul>
       </div>
 
-      <!-- Keep List -->
       <div class="panel">
-        <div class="panel-header">
-          <div class="panel-title">
-            ✅ 檢測通過的伺服器端模組清單
-            <span class="count-pill green" id="keepPill">0</span>
-          </div>
-        </div>
+        <div class="panel-title"><span>✅ 檢測通過的伺服器端模組 (<span id="keepCount" style="color:#3fb950;">0</span>)</span></div>
         <ul class="mod-list" id="keepList"></ul>
       </div>
 
-      <!-- Monetization & RAM Card -->
       <div class="hosting-card">
-        <div class="hosting-header">
-          <div>
-            <div class="hosting-title">伺服器硬體配置建議</div>
-            <div class="hosting-desc" id="ramAdviceDesc">
-              根據檢測到的伺服器端模組數量，為你估算合適的記憶體配置。
-            </div>
-          </div>
-          <div class="ram-badge" id="ramBadge">建議配置：4 GB RAM</div>
-        </div>
-        <div class="hosting-actions">
-          <a href="#affiliate-link" class="btn btn-primary" target="_blank" rel="noopener noreferrer">
-            前往一鍵開服主機（享首月優惠）
-          </a>
-          <a href="#donate-link" class="btn" target="_blank" rel="noopener noreferrer">
-            ☕ 幫你省下找 Bug 時間？請我喝杯飲料
-          </a>
+        <div style="font-weight:700; color:var(--blue); margin-bottom:6px;">🚀 伺服器硬體配置建議：<span id="ramText">4 GB RAM</span></div>
+        <p style="font-size:0.85rem; color:var(--muted);">懶得自己電腦開服或記憶體不足？可將清理後的模組包上傳至支援亞洲低延遲節點的一鍵開服主機：</p>
+        <div style="display:flex; flex-wrap:wrap; gap:10px;">
+          <a href="#affiliate-link" target="_blank" class="btn">前往一鍵開服主機（享首月優惠）</a>
+          <a href="#donate-link" target="_blank" class="btn btn-sec">☕ 幫你省下找 Bug 時間？請我喝杯飲料</a>
         </div>
       </div>
-    </section>
+    </div>
+
+    <footer>MC Server Mod Filter · 純前端靜態工具，關鍵字比對僅供開服前快速排查。</footer>
   </div>
 
-  <footer>
-    MC Server Mod Filter・純前端靜態工具，關鍵字比對僅供開服前快速排查，部分模組仍可能依賴前置函式庫。
-  </footer>
-
   <script>
-    (function () {
-      "use strict";
-
-      // 內建 75+ 常見純客戶端模組關鍵字清單
-      const CLIENT_KEYWORDS = [
-        // 光影、渲染優化與畫質增強
-        { kw: "sodium", label: "渲染優化" },
-        { kw: "embeddium", label: "渲染優化" },
-        { kw: "rubidium", label: "渲染優化" },
-        { kw: "xenon", label: "渲染優化" },
-        { kw: "iris", label: "光影支援" },
-        { kw: "oculus", label: "光影支援" },
-        { kw: "optifine", label: "光影/渲染優化" },
-        { kw: "optifabric", label: "光影/渲染優化" },
-        { kw: "distanthorizons", label: "LOD 遠景渲染" },
-        { kw: "distant-horizons", label: "LOD 遠景渲染" },
-        { kw: "bobby", label: "客戶端區塊快取" },
-        { kw: "entityculling", label: "實體剔除優化" },
-        { kw: "entity-culling", label: "實體剔除優化" },
-        { kw: "entity_texture_features", label: "實體材質" },
-        { kw: "entity_model_features", label: "實體模型" },
-        { kw: "indium", label: "渲染相容層" },
-        { kw: "reeses-sodium-options", label: "Sodium 介面" },
-        { kw: "reeses_sodium_options", label: "Sodium 介面" },
-        { kw: "sodium-extra", label: "Sodium 擴充" },
-        { kw: "sodiumextra", label: "Sodium 擴充" },
-        { kw: "immediatelyfast", label: "渲染優化" },
-        { kw: "moreculling", label: "剔除優化" },
-        { kw: "exordium", label: "UI 渲染優化" },
-        { kw: "dynamic-fps", label: "背景降幀" },
-        { kw: "dynamicfps", label: "背景降幀" },
-        { kw: "fpsreducer", label: "背景降幀" },
-        { kw: "fps-reducer", label: "背景降幀" },
-        { kw: "smoothboot", label: "啟動優化(客戶端)" },
-        { kw: "borderlesswindow", label: "無邊框視窗" },
-        { kw: "borderless-window", label: "無邊框視窗" },
-        { kw: "continuity", label: "連接材質" },
-        { kw: "lambdynamiclights", label: "動態光源" },
-        { kw: "dynamiclights", label: "動態光源" },
-        { kw: "enhancedvisuals", label: "視覺特效" },
-        { kw: "firstperson", label: "第一人稱模型" },
-        { kw: "3dskinlayers", label: "3D 外觀層" },
-        { kw: "skinlayers3d", label: "3D 外觀層" },
-        { kw: "eatinganimation", label: "進食動畫" },
-        { kw: "notenoughanimations", label: "玩家動畫" },
-        { kw: "waveycapes", label: "披風物理" },
-        { kw: "physics-mod", label: "物理特效" },
-        { kw: "particle-rain", label: "粒子特效" },
-        { kw: "visuality", label: "粒子特效" },
-        { kw: "subtle-effects", label: "視覺特效" },
-        { kw: "fallingleaves", label: "落葉特效" },
-        { kw: "betterfoliage", label: "植被美化" },
-        { kw: "blur", label: "UI 模糊特效" },
-
-        // 地圖與導航
-        { kw: "xaerominimap", label: "小地圖" },
-        { kw: "xaeros_minimap", label: "小地圖" },
-        { kw: "xaeroworldmap", label: "世界地圖" },
-        { kw: "xaeros_world_map", label: "世界地圖" },
-        { kw: "journeymap", label: "小地圖" },
-        { kw: "voxelmap", label: "小地圖" },
-        { kw: "rei-plugin-compatibilities", label: "UI 介面" },
-
-        // HUD / UI / 選單 / 操作輔助
-        { kw: "appleskin", label: "飽食度 HUD" },
-        { kw: "jade", label: "準星資訊 HUD" },
-        { kw: "wthit", label: "準星資訊 HUD" },
-      { kw: "hwyla", label: "準星資訊 HUD" },
-      { kw: "mousetweaks", label: "滑鼠操作優化" },
-      { kw: "inventoryprofiles", label: "背包整理 UI" },
-      { kw: "modmenu", label: "模組選單" },
-      { kw: "configured", label: "設定介面" },
-      { kw: "catalogue", label: "模組目錄 UI" },
-      { kw: "controlling", label: "按鍵搜尋 UI" },
-      { kw: "ok-zoomer", label: "視野縮放" },
-      { kw: "zoomify", label: "視野縮放" },
-      { kw: "wi-zoom", label: "視野縮放" },
-      { kw: "presencefootsteps", label: "腳步聲效" },
-      { kw: "sound-physics", label: "物理音效" },
-      { kw: "ambientsounds", label: "環境音效" },
-      { kw: "chat_heads", label: "聊天頭像顯示" },
-      { kw: "legendarytooltips", label: "物品提示框美化" },
-      { kw: "litematica", label: "投影建造輔助" },
-      { kw: "minihud", label: "資訊顯示 HUD" },
-      { kw: "tweakeroo", label: "客戶端操作增強" },
-      { kw: "malilib", label: "客戶端前置庫" },
-      { kw: "freecam", label: "自由視角" },
-      { kw: "replaymod", label: "重播錄製" },
-      { kw: "distanthorizons", label: "遠景渲染" },
-      { kw: "bobby", label: "客戶端區塊快取" },
-      { kw: "fpsreducer", label: "背景降幀優化" }
+    const RULES = [
+      { k: "sodium", t: "渲染優化" }, { k: "iris", t: "光影核心" }, { k: "oculus", t: "光影核心" },
+      { k: "embeddium", t: "渲染優化" }, { k: "rubidium", t: "渲染優化" }, { k: "optifine", t: "光影優化" },
+      { k: "indium", t: "渲染支援" }, { k: "entityculling", t: "渲染剔除" }, { k: "moreculling", t: "渲染剔除" },
+      { k: "immediatelyfast", t: "渲染加速" }, { k: "dynamicfps", t: "幀率優化" }, { k: "fpsreducer", t: "背景降幀" },
+      { k: "xaerominimap", t: "小地圖" }, { k: "xaerosminimap", t: "小地圖" }, { k: "xaeroworldmap", t: "世界地圖" },
+      { k: "xaerosworldmap", t: "世界地圖" }, { k: "journeymap", t: "小地圖" }, { k: "voxelmap", t: "小地圖" },
+      { k: "appleskin", t: "飽食度 HUD" }, { k: "jade", t: "準星資訊" }, { k: "wthit", t: "準星資訊" },
+      { k: "hwyla", t: "準星資訊" }, { k: "mousetweaks", t: "滑鼠操作" }, { k: "inventoryprofiles", t: "背包整理" },
+      { k: "modmenu", t: "模組選單" }, { k: "configured", t: "設定介面" }, { k: "catalogue", t: "模組目錄" },
+      { k: "controlling", t: "按鍵搜尋" }, { k: "okzoomer", t: "視野縮放" }, { k: "zoomify", t: "視野縮放" },
+      { k: "wizoom", t: "視野縮放" }, { k: "firstperson", t: "第一人稱" }, { k: "3dskinlayers", t: "3D 外觀" },
+      { k: "notenoughanimations", t: "玩家動畫" }, { k: "visuality", t: "粒子特效" }, { k: "fallingleaves", t: "落葉特效" },
+      { k: "presencefootsteps", t: "腳步音效" }, { k: "soundphysics", t: "物理音效" }, { k: "ambientsounds", t: "環境音效" },
+      { k: "chatheads", t: "聊天頭像" }, { k: "legendarytooltips", t: "提示框美化" }, { k: "litematica", t: "投影建造" },
+      { k: "minihud", t: "資訊 HUD" }, { k: "tweakeroo", t: "客戶端輔助" }, { k: "malilib", t: "客戶端前置" },
+      { k: "freecam", t: "自由視角" }, { k: "replaymod", t: "重播錄製" }, { k: "distanthorizons", t: "遠景渲染" },
+      { k: "bobby", t: "區塊快取" }, { k: "blur", t: "UI 模糊" }, { k: "fancymenu", t: "主選單美化" }
     ];
 
-    const dropzone = document.getElementById("dropzone");
     const fileInput = document.getElementById("fileInput");
-    const pickFileBtn = document.getElementById("pickFileBtn");
+    const dropzone = document.getElementById("dropzone");
+    const pickBtn = document.getElementById("pickBtn");
+    const msg = document.getElementById("msg");
+    let removedNames = new Array();
 
-    // 修正手機相容性：允許所有檔案叫出完整檔案總管
-    if (fileInput) fileInput.setAttribute("accept", "*/*");
+    pickBtn.onclick = function(e) { e.stopPropagation(); fileInput.click(); };
+    dropzone.onclick = function() { fileInput.click(); };
+    dropzone.ondragover = function(e) { e.preventDefault(); dropzone.classList.add("dragover"); };
+    dropzone.ondragleave = function() { dropzone.classList.remove("dragover"); };
+    dropzone.ondrop = function(e) {
+      e.preventDefault(); dropzone.classList.remove("dragover");
+      if (e.dataTransfer.files.length > 0) scanFile(e.dataTransfer.files[0]);
+    };
+    fileInput.onchange = function(e) {
+      if (e.target.files.length > 0) scanFile(e.target.files[0]);
+    };
 
-    if (pickFileBtn && fileInput) {
-      pickFileBtn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        fileInput.click();
-      });
-    }
-
-    if (dropzone && fileInput) {
-      dropzone.addEventListener("click", () => fileInput.click());
-      dropzone.addEventListener("dragover", (e) => {
-        e.preventDefault();
-        dropzone.classList.add("dragover");
-      });
-      dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
-      dropzone.addEventListener("drop", (e) => {
-        e.preventDefault();
-        dropzone.classList.remove("dragover");
-        if (e.dataTransfer.files.length) processZipFile(e.dataTransfer.files[0]);
-      });
-    }
-
-    if (fileInput) {
-      fileInput.addEventListener("change", (e) => {
-        if (e.target.files.length) processZipFile(e.target.files[0]);
-      });
-    }
-
-    function matchClientRule(fileName) {
-      const clean = fileName.toLowerCase().replace(/[^a-z0-9]/g, "");
-      for (const item of CLIENT_RULES) {
-        if (clean.includes(item.kw.replace(/[^a-z0-9]/g, ""))) {
-          return item.label;
-        }
+    function checkMod(name) {
+      const clean = name.toLowerCase().replace(/[^a-z0-9]/g, "");
+      for (let i = 0; i < RULES.length; i++) {
+        if (clean.indexOf(RULES[i].k) !== -1) return RULES[i].t;
       }
       return null;
     }
 
-    async function processZipFile(file) {
+    async function scanFile(file) {
+      msg.textContent = "正在解析壓縮檔...";
+      document.getElementById("results").style.display = "none";
       if (typeof JSZip === "undefined") {
-        alert("JSZip 元件載入中，請檢查網路連線並重新整理網頁！");
+        msg.textContent = "JSZip 載入失敗，請確認網路連線後重新整理。";
         return;
       }
-
       try {
         const zip = await JSZip.loadAsync(file);
-        const toRemove = new Array();
-        const toKeep = new Array();
+        const rem = new Array();
+        const keep = new Array();
 
         if (zip.file("modrinth.index.json")) {
-          const text = await zip.file("modrinth.index.json").async("string");
-          const json = JSON.parse(text);
-          const list = json.files || new Array();
-          list.forEach(item => {
-            const name = item.path.split("/").pop();
-            const isUnsupported = item.env && item.env.server === "unsupported";
-            const ruleLabel = matchClientRule(name);
-            if (isUnsupported || ruleLabel) {
-              toRemove.push({ name: name, tag: isUnsupported ? "Modrinth 標記純客戶端" : ruleLabel });
-            } else {
-              toKeep.push(name);
-            }
+          const raw = await zip.file("modrinth.index.json").async("string");
+          const data = JSON.parse(raw);
+          const files = data.files || new Array();
+          files.forEach(function(f) {
+            const name = f.path.split("/").pop();
+            const unsup = f.env && f.env.server === "unsupported";
+            const tag = checkMod(name);
+            if (unsup || tag) rem.push({ n: name, t: unsup ? "Modrinth 標記純客戶端" : tag });
+            else keep.push(name);
           });
         } else {
-          const jars = Object.keys(zip.files).filter(k => k.endsWith(".jar") && !zip.files[k].dir);
+          const jars = Object.keys(zip.files).filter(function(p) { return p.endsWith(".jar") && !zip.files[p].dir; });
           if (jars.length === 0) {
-            alert("找不到 .jar 模組檔！如果是 CurseForge 整合包，請直接將你電腦的 mods 資料夾壓縮成 .zip 再上傳。");
+            msg.textContent = "找不到 .jar 模組！若是 CurseForge 整合包，請直接把電腦的 mods 資料夾壓縮成 .zip 再上傳。";
             return;
           }
-          jars.forEach(path => {
-            const name = path.split("/").pop();
-            const ruleLabel = matchClientRule(name);
-            if (ruleLabel) {
-              toRemove.push({ name: name, tag: ruleLabel });
-            } else {
-              toKeep.push(name);
-            }
+          jars.forEach(function(p) {
+            const name = p.split("/").pop();
+            const tag = checkMod(name);
+            if (tag) rem.push({ n: name, t: tag });
+            else keep.push(name);
           });
         }
 
-        const removeListEl = document.getElementById("removeList");
-        const keepListEl = document.getElementById("keepList");
-        const removePill = document.getElementById("removePill");
-        const keepPill = document.getElementById("keepPill");
-        const ramBadge = document.getElementById("ramBadge");
+        removedNames = rem.map(function(x) { return x.n; });
+        document.getElementById("remCount").textContent = rem.length;
+        document.getElementById("keepCount").textContent = keep.length;
+        const total = rem.length + keep.length;
+        document.getElementById("ramText").textContent = total > 150 ? "10～12 GB RAM" : total > 60 ? "6～8 GB RAM" : "4 GB RAM";
 
-        if (removePill) removePill.textContent = toRemove.length;
-        if (keepPill) keepPill.textContent = toKeep.length;
+        document.getElementById("remList").innerHTML = rem.length === 0
+          ? '<li style="color:var(--muted);">未偵測到純客戶端模組</li>'
+          : rem.map(function(x) { return '<li><span>' + x.n + '</span><span class="tag">' + x.t + '</span></li>'; }).join("");
 
-        const total = toRemove.length + toKeep.length;
-        if (ramBadge) {
-          ramBadge.textContent = total > 150 ? "建議配置：10～12 GB RAM" : total > 60 ? "建議配置：6～8 GB RAM" : "建議配置：4 GB RAM";
-        }
-
-        if (removeListEl) {
-          removeListEl.innerHTML = toRemove.length === 0
-            ? '<li style="color:#8b949e;">未偵測到純客戶端模組</li>'
-            : toRemove.map(m => '<li><span>' + m.name + '</span><span class="badge-danger">' + m.tag + '</span></li>').join("");
-        }
-
-        if (keepListEl) {
-          keepListEl.innerHTML = toKeep.map(name => '<li><span>' + name + '</span></li>').join("");
-        }
-
-        const resultsArea = document.querySelector("section") || document.getElementById("resultSection");
-        if (resultsArea) resultsArea.style.display = "block";
-      } catch (err) {
-        alert("壓縮檔解析失敗，請確認選擇的是有效的 .zip 或 .mrpack 檔案。");
-      }
-    }
-  </script>
-</body>
-</html>
+document.getElementById("keepList").innerHTML = keep.map(function(n) { return '' + n + ''; }).join("");
+document.getElementById("results").style.display = "block";
+msg.textContent = "";
+} catch (err) {
+msg.textContent = "讀取失敗，請確認選擇的是有效的 .zip 或 .mrpack 壓縮檔。";
+}
+}
+document.getElementById("copyBtn").onclick = function() {
+if (removedNames.length === 0) return alert("沒有需要排除的模組");
+navigator.clipboard.writeText(removedNames.join("\n"));
+alert("已複製排除清單！");
+};
