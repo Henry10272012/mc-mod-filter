@@ -60,11 +60,10 @@
       <p class="subtitle">快速掃描 Minecraft 整合包或 mods 壓縮檔，在開服前抓出會導致 Crash 的純客戶端模組。</p>
     </header>
 
-       <div class="dropzone" id="dropzone">
+          <div class="dropzone" id="dropzone">
       <div style="font-weight:600; font-size:1.05rem;">點擊下方按鈕選擇模組包檔案</div>
       <div style="color:var(--muted); font-size:0.85rem; margin-top:6px;">支援 Modrinth (.mrpack)、CurseForge (.zip) 或 mods 壓縮檔</div>
-      <label for="fileInput" class="btn">選擇檔案</label>
-      <input type="file" id="fileInput" accept="*/*" class="file-hidden" />
+      <input type="file" id="fileInput" accept="application/octet-stream,application/zip,.zip,.mrpack" style="margin-top:16px; color:#e6edf3; background:#21262d; padding:10px; border-radius:6px; border:1px solid #30363d; max-width:100%;" />
       <div style="color:var(--muted); font-size:0.78rem; margin-top:12px;">📱 手機用戶若只跳出相機，請點右上角 ⋮ 選擇「在 Chrome 中開啟」即可選取壓縮檔</div>
     </div>
 
